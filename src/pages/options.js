@@ -23,7 +23,7 @@ Tags: [tag1, tag2, tag3, ...]`;
 const DEFAULT_SETTINGS = {
   provider: 'ollama',
   apiKey: '',
-  ollamaUrl: 'http://beefybox.lan:11434',
+  ollamaUrl: 'http://localhost:11434',
   model: 'mistral-small3.1:latest',
   promptTemplate: DEFAULT_PROMPT,
   includeDomMetadata: true,

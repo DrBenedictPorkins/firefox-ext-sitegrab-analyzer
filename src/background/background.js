@@ -25,7 +25,7 @@ const state = {
 const DEFAULT_SETTINGS = {
   provider: 'ollama', // 'anthropic', 'openai', 'ollama'
   apiKey: '',
-  ollamaUrl: 'http://beefybox.lan:11434',
+  ollamaUrl: 'http://localhost:11434',
   model: 'mistral-small3.1:latest', // Default Ollama vision model
   saveLocation: 'storage', // Future: 'disk', 'cloud'
   maxConcurrent: 1, // Process one at a time
@@ -294,6 +294,13 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'clearMarkedItems':
       handleClearMarkedItems(message.itemIds).then(sendResponse).catch(error => {
         console.error('[SiteGrab] Error clearing marked items:', error);
+        sendResponse({ success: false, error: error.message });
+      });
+      return true;
+
+    case 'generateReport':
+      handleGenerateReport(message.analyses).then(sendResponse).catch(error => {
+        console.error('[SiteGrab] Error generating report:', error);
         sendResponse({ success: false, error: error.message });
       });
       return true;
@@ -753,6 +760,187 @@ async function handleClearAnalyses() {
       error: error.message
     };
   }
+}
+
+/**
+ * Handle generateReport - synthesize selected analyses into a report
+ */
+async function handleGenerateReport(analyses) {
+  if (!analyses || analyses.length === 0) {
+    return { success: false, error: 'No analyses provided' };
+  }
+
+  console.log('[SiteGrab] Generating report from', analyses.length, 'analyses');
+
+  try {
+    // Get settings for LLM provider
+    const storage = await browser.storage.local.get('settings');
+    const settings = { ...DEFAULT_SETTINGS, ...storage.settings };
+
+    // Build the report prompt
+    const prompt = buildReportPrompt(analyses);
+
+    // Call the appropriate provider (text-only, no images)
+    let report;
+    switch (settings.provider) {
+      case 'anthropic':
+        report = await generateReportWithAnthropic(prompt, settings);
+        break;
+      case 'openai':
+        report = await generateReportWithOpenAI(prompt, settings);
+        break;
+      case 'ollama':
+      default:
+        report = await generateReportWithOllama(prompt, settings);
+        break;
+    }
+
+    return {
+      success: true,
+      report: report.markdown,
+      provider: settings.provider,
+      model: settings.model
+    };
+  } catch (error) {
+    console.error('[SiteGrab] Report generation error:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Build prompt for report synthesis
+ */
+function buildReportPrompt(analyses) {
+  let prompt = `You are synthesizing information from multiple web page snippets into a cohesive report.
+
+**Instructions:**
+1. Create a summary that synthesizes the key information across all snippets
+2. Identify common themes, patterns, or connections
+3. Cite sources using [1], [2], etc. notation
+4. Keep the report concise but comprehensive
+5. Use markdown formatting
+
+**Snippets to synthesize:**
+
+`;
+
+  analyses.forEach((analysis, index) => {
+    const num = index + 1;
+    prompt += `---
+## Snippet [${num}]
+**Source:** ${analysis.pageTitle || 'Untitled'}
+**URL:** ${analysis.pageUrl}
+
+${analysis.analysis}
+
+`;
+  });
+
+  prompt += `---
+
+**Now write a synthesized report based on these snippets. Include a "Sources" section at the end listing all URLs with their reference numbers.**`;
+
+  return prompt;
+}
+
+/**
+ * Generate report with Ollama (text-only)
+ */
+async function generateReportWithOllama(prompt, settings) {
+  const ollamaUrl = settings.ollamaUrl || DEFAULT_SETTINGS.ollamaUrl;
+  const apiUrl = `${ollamaUrl}/api/generate`;
+
+  const requestBody = {
+    model: settings.model || MODEL_CONFIGS.ollama.default,
+    prompt: prompt,
+    stream: false,
+    keep_alive: '5m',
+    options: {
+      num_ctx: 8192,          // Larger context for multiple snippets
+      temperature: 0.3,       // Slightly higher for synthesis
+      num_predict: 1500,      // More tokens for report
+      repeat_penalty: 1.2
+    }
+  };
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minute timeout for longer generation
+
+  const response = await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(requestBody),
+    signal: controller.signal
+  }).finally(() => clearTimeout(timeoutId));
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(`Ollama API error: ${response.status} - ${errorData.error || response.statusText}`);
+  }
+
+  const data = await response.json();
+  return { markdown: data.response || 'No report generated' };
+}
+
+/**
+ * Generate report with Anthropic (text-only)
+ */
+async function generateReportWithAnthropic(prompt, settings) {
+  const response = await fetch(MODEL_CONFIGS.anthropic.apiUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': settings.apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: settings.model || MODEL_CONFIGS.anthropic.default,
+      max_tokens: 2000,
+      messages: [{
+        role: 'user',
+        content: prompt
+      }]
+    })
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(`Anthropic API error: ${response.status} - ${errorData.error?.message || response.statusText}`);
+  }
+
+  const data = await response.json();
+  const markdown = data.content?.[0]?.text || 'No report generated';
+  return { markdown };
+}
+
+/**
+ * Generate report with OpenAI (text-only)
+ */
+async function generateReportWithOpenAI(prompt, settings) {
+  const response = await fetch(MODEL_CONFIGS.openai.apiUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${settings.apiKey}`
+    },
+    body: JSON.stringify({
+      model: settings.model || MODEL_CONFIGS.openai.default,
+      max_tokens: 2000,
+      messages: [{
+        role: 'user',
+        content: prompt
+      }]
+    })
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(`OpenAI API error: ${response.status} - ${errorData.error?.message || response.statusText}`);
+  }
+
+  const data = await response.json();
+  const markdown = data.choices?.[0]?.message?.content || 'No report generated';
+  return { markdown };
 }
 
 // ============================================================================

@@ -19,8 +19,11 @@ const elements = {
   searchInput: null,
   gridViewBtn: null,
   listViewBtn: null,
+  selectAllBtn: null,
+  clearSelectionBtn: null,
   bulkOperations: null,
   bulkCount: null,
+  generateReportBtn: null,
   exportSelectedBtn: null,
   deleteSelectedBtn: null,
   cancelSelectionBtn: null,
@@ -37,8 +40,25 @@ const elements = {
   domMetadataContent: null,
   downloadMarkdownBtn: null,
   downloadImageBtn: null,
-  deleteAnalysisBtn: null
+  deleteAnalysisBtn: null,
+  // Report modal
+  reportModal: null,
+  reportModalOverlay: null,
+  reportModalClose: null,
+  reportLoading: null,
+  reportContent: null,
+  reportSources: null,
+  reportText: null,
+  copyReportBtn: null,
+  downloadReportBtn: null,
+  openReportTabBtn: null,
+  deleteSourcesBtn: null,
+  closeReportBtn: null
 };
+
+// Current report data for export
+let currentReport = null;
+let currentReportSources = [];
 
 // Initialize
 document.addEventListener('DOMContentLoaded', init);
@@ -62,8 +82,11 @@ function cacheElements() {
   elements.searchInput = document.getElementById('searchInput');
   elements.gridViewBtn = document.getElementById('gridViewBtn');
   elements.listViewBtn = document.getElementById('listViewBtn');
+  elements.selectAllBtn = document.getElementById('selectAllBtn');
+  elements.clearSelectionBtn = document.getElementById('clearSelectionBtn');
   elements.bulkOperations = document.getElementById('bulkOperations');
   elements.bulkCount = document.getElementById('bulkCount');
+  elements.generateReportBtn = document.getElementById('generateReportBtn');
   elements.exportSelectedBtn = document.getElementById('exportSelectedBtn');
   elements.deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
   elements.cancelSelectionBtn = document.getElementById('cancelSelectionBtn');
@@ -81,6 +104,19 @@ function cacheElements() {
   elements.downloadMarkdownBtn = document.getElementById('downloadMarkdownBtn');
   elements.downloadImageBtn = document.getElementById('downloadImageBtn');
   elements.deleteAnalysisBtn = document.getElementById('deleteAnalysisBtn');
+  // Report modal
+  elements.reportModal = document.getElementById('reportModal');
+  elements.reportModalOverlay = document.getElementById('reportModalOverlay');
+  elements.reportModalClose = document.getElementById('reportModalClose');
+  elements.reportLoading = document.getElementById('reportLoading');
+  elements.reportContent = document.getElementById('reportContent');
+  elements.reportSources = document.getElementById('reportSources');
+  elements.reportText = document.getElementById('reportText');
+  elements.copyReportBtn = document.getElementById('copyReportBtn');
+  elements.downloadReportBtn = document.getElementById('downloadReportBtn');
+  elements.openReportTabBtn = document.getElementById('openReportTabBtn');
+  elements.deleteSourcesBtn = document.getElementById('deleteSourcesBtn');
+  elements.closeReportBtn = document.getElementById('closeReportBtn');
 }
 
 function setupEventListeners() {
@@ -91,18 +127,32 @@ function setupEventListeners() {
   elements.gridViewBtn.addEventListener('click', () => setViewMode('grid'));
   elements.listViewBtn.addEventListener('click', () => setViewMode('list'));
 
+  // Selection controls
+  elements.selectAllBtn.addEventListener('click', handleSelectAll);
+  elements.clearSelectionBtn.addEventListener('click', handleCancelSelection);
+
   // Bulk operations
+  elements.generateReportBtn.addEventListener('click', handleGenerateReport);
   elements.exportSelectedBtn.addEventListener('click', handleExportSelected);
   elements.deleteSelectedBtn.addEventListener('click', handleDeleteSelected);
   elements.cancelSelectionBtn.addEventListener('click', handleCancelSelection);
 
-  // Modal
+  // Detail Modal
   elements.modalOverlay.addEventListener('click', closeModal);
   elements.modalClose.addEventListener('click', closeModal);
   elements.domMetadataToggle.addEventListener('click', toggleDomMetadata);
   elements.downloadMarkdownBtn.addEventListener('click', handleDownloadMarkdown);
   elements.downloadImageBtn.addEventListener('click', handleDownloadImage);
   elements.deleteAnalysisBtn.addEventListener('click', handleDeleteAnalysis);
+
+  // Report Modal
+  elements.reportModalOverlay.addEventListener('click', closeReportModal);
+  elements.reportModalClose.addEventListener('click', closeReportModal);
+  elements.closeReportBtn.addEventListener('click', closeReportModal);
+  elements.copyReportBtn.addEventListener('click', handleCopyReport);
+  elements.downloadReportBtn.addEventListener('click', handleDownloadReport);
+  elements.openReportTabBtn.addEventListener('click', handleOpenReportTab);
+  elements.deleteSourcesBtn.addEventListener('click', handleDeleteSources);
 
   // Keyboard shortcuts
   document.addEventListener('keydown', handleKeyboard);
@@ -243,6 +293,9 @@ function handleSearch() {
     });
   }
 
+  // Clear selection when filter changes to avoid confusion
+  selectedIds.clear();
+
   renderAnalyses();
   updateUI();
 }
@@ -319,6 +372,13 @@ async function handleDeleteSelected() {
     console.error('Error deleting analyses:', error);
     alert('Failed to delete analyses');
   }
+}
+
+// Handle select all
+function handleSelectAll() {
+  filteredAnalyses.forEach(a => selectedIds.add(a.id));
+  updateUI();
+  renderAnalyses();
 }
 
 // Handle cancel selection
@@ -526,11 +586,307 @@ ${JSON.stringify(analysis.domMetadata || {}, null, 2)}
 `;
 }
 
+// Handle generate report
+async function handleGenerateReport() {
+  const selected = analyses.filter(a => selectedIds.has(a.id));
+
+  if (selected.length === 0) {
+    return;
+  }
+
+  // Store sources for later
+  currentReportSources = selected;
+  currentReport = null;
+
+  // Open report modal in loading state
+  openReportModal();
+
+  try {
+    // Send to background for LLM processing
+    const response = await browser.runtime.sendMessage({
+      type: 'generateReport',
+      analyses: selected.map(a => ({
+        id: a.id,
+        pageTitle: a.pageTitle,
+        pageUrl: a.pageUrl,
+        analysis: a.analysis
+      }))
+    });
+
+    if (!response.success) {
+      throw new Error(response.error || 'Failed to generate report');
+    }
+
+    // Store report and display
+    currentReport = response.report;
+    displayReport(response.report, selected);
+  } catch (error) {
+    console.error('Report generation error:', error);
+    elements.reportText.innerHTML = `<p style="color: var(--danger);">Error: ${escapeHtml(error.message)}</p>`;
+    elements.reportLoading.style.display = 'none';
+    elements.reportContent.classList.add('active');
+  }
+}
+
+// Open report modal
+function openReportModal() {
+  elements.reportLoading.style.display = 'flex';
+  elements.reportContent.classList.remove('active');
+  elements.reportModal.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+// Close report modal
+function closeReportModal() {
+  elements.reportModal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+// Display report in modal
+function displayReport(report, sources) {
+  // Deduplicate sources by URL
+  const uniqueSources = [];
+  const seenUrls = new Set();
+  sources.forEach(source => {
+    if (!seenUrls.has(source.pageUrl)) {
+      seenUrls.add(source.pageUrl);
+      uniqueSources.push(source);
+    }
+  });
+
+  // Build sources list
+  let sourcesHtml = '<div class="report-sources-title">Sources</div>';
+  uniqueSources.forEach((source, index) => {
+    const num = index + 1;
+    sourcesHtml += `
+      <div class="report-source-item">
+        <span class="report-source-num">${num}</span>
+        <span class="report-source-title">${escapeHtml(source.pageTitle || 'Untitled')}</span>
+        <span class="report-source-url"><a href="${escapeHtml(source.pageUrl)}" target="_blank">${escapeHtml(truncateText(source.pageUrl, 40))}</a></span>
+      </div>
+    `;
+  });
+  elements.reportSources.innerHTML = sourcesHtml;
+
+  // Render report markdown
+  elements.reportText.innerHTML = renderMarkdown(report);
+
+  // Show content, hide loading
+  elements.reportLoading.style.display = 'none';
+  elements.reportContent.classList.add('active');
+}
+
+// Copy report to clipboard
+async function handleCopyReport() {
+  if (!currentReport) {
+    return;
+  }
+
+  try {
+    // Build full markdown with sources
+    const fullReport = buildExportableReport();
+    await navigator.clipboard.writeText(fullReport);
+
+    // Visual feedback
+    const originalText = elements.copyReportBtn.textContent;
+    elements.copyReportBtn.textContent = 'Copied!';
+    setTimeout(() => {
+      elements.copyReportBtn.textContent = originalText;
+    }, 1500);
+  } catch (error) {
+    console.error('Copy failed:', error);
+    alert('Failed to copy to clipboard');
+  }
+}
+
+// Download report as markdown
+async function handleDownloadReport() {
+  if (!currentReport) {
+    return;
+  }
+
+  const fullReport = buildExportableReport();
+  const blob = new Blob([fullReport], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+
+  await browser.downloads.download({
+    url,
+    filename: `sitegrab-report-${Date.now()}.md`,
+    saveAs: true
+  });
+
+  URL.revokeObjectURL(url);
+}
+
+// Open report in new tab as rendered HTML
+function handleOpenReportTab() {
+  if (!currentReport) {
+    return;
+  }
+
+  const uniqueSources = getUniqueSources();
+
+  // Build sources HTML
+  let sourcesHtml = '<div class="sources"><h2>Sources</h2>';
+  uniqueSources.forEach((source, index) => {
+    const num = index + 1;
+    sourcesHtml += `<div class="source-item"><span class="source-num">[${num}]</span> <strong>${escapeHtml(source.pageTitle || 'Untitled')}</strong><br><a href="${escapeHtml(source.pageUrl)}" target="_blank">${escapeHtml(source.pageUrl)}</a></div>`;
+  });
+  sourcesHtml += '</div><hr>';
+
+  // Build full HTML document
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SiteGrab Report</title>
+  <style>
+    :root {
+      --lava-orange: #e8734d;
+      --lava-ember: #f0956a;
+      --bg-base: #1e1e1e;
+      --bg-card: #2a2a2a;
+      --text-primary: #d4d4d4;
+      --text-secondary: #909090;
+      --border-subtle: #353535;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 40px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 { color: var(--lava-ember); margin-bottom: 8px; font-size: 24px; }
+    h2 { color: var(--text-primary); margin: 24px 0 12px; font-size: 18px; }
+    h3 { color: var(--text-primary); margin: 20px 0 10px; font-size: 16px; }
+    p { margin-bottom: 12px; }
+    a { color: var(--lava-ember); }
+    a:hover { color: var(--lava-orange); }
+    hr { border: none; border-top: 1px solid var(--border-subtle); margin: 24px 0; }
+    code { background: var(--bg-card); padding: 2px 6px; font-family: 'SF Mono', Monaco, monospace; font-size: 13px; }
+    pre { background: var(--bg-card); padding: 16px; overflow-x: auto; margin: 12px 0; border: 1px solid var(--border-subtle); }
+    pre code { background: none; padding: 0; }
+    ul, ol { margin: 12px 0; padding-left: 24px; }
+    li { margin-bottom: 6px; }
+    strong { color: var(--lava-ember); }
+    blockquote { border-left: 3px solid var(--lava-ember); padding-left: 16px; margin: 12px 0; color: var(--text-secondary); }
+    .header { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+    .meta { font-size: 13px; color: var(--text-secondary); }
+    .sources { background: var(--bg-card); padding: 16px; margin-bottom: 24px; border: 1px solid var(--border-subtle); }
+    .sources h2 { margin-top: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); }
+    .source-item { margin: 12px 0; font-size: 13px; }
+    .source-num { color: var(--lava-ember); font-weight: 600; }
+    .report-content { background: var(--bg-card); padding: 24px; border: 1px solid var(--border-subtle); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>SiteGrab Report</h1>
+    <div class="meta">Generated: ${new Date().toLocaleString()} | Sources: ${uniqueSources.length} pages (${currentReportSources.length} snippets)</div>
+  </div>
+  ${sourcesHtml}
+  <div class="report-content">
+    ${renderMarkdown(currentReport)}
+  </div>
+</body>
+</html>`;
+
+  // Open in new tab using blob URL
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+}
+
+// Delete source analyses used in report
+async function handleDeleteSources() {
+  if (currentReportSources.length === 0) {
+    return;
+  }
+
+  const count = currentReportSources.length;
+  const confirmed = confirm(`Delete ${count} source ${count === 1 ? 'analysis' : 'analyses'} used in this report?`);
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    // Get IDs to delete
+    const idsToDelete = new Set(currentReportSources.map(s => s.id));
+
+    // Remove from analyses
+    analyses = analyses.filter(a => !idsToDelete.has(a.id));
+    await saveAnalyses();
+
+    // Clear selection
+    selectedIds.clear();
+
+    // Update filtered list
+    filteredAnalyses = filteredAnalyses.filter(a => !idsToDelete.has(a.id));
+
+    // Close modal and refresh
+    closeReportModal();
+    renderAnalyses();
+    updateUI();
+
+    // Clear report state
+    currentReport = null;
+    currentReportSources = [];
+  } catch (error) {
+    console.error('Error deleting sources:', error);
+    alert('Failed to delete sources');
+  }
+}
+
+// Get deduplicated sources
+function getUniqueSources() {
+  const uniqueSources = [];
+  const seenUrls = new Set();
+  currentReportSources.forEach(source => {
+    if (!seenUrls.has(source.pageUrl)) {
+      seenUrls.add(source.pageUrl);
+      uniqueSources.push(source);
+    }
+  });
+  return uniqueSources;
+}
+
+// Build exportable report with sources header
+function buildExportableReport() {
+  const uniqueSources = getUniqueSources();
+
+  let output = `# SiteGrab Report\n\n`;
+  output += `**Generated:** ${new Date().toLocaleString()}\n`;
+  output += `**Sources:** ${uniqueSources.length} pages (${currentReportSources.length} snippets)\n\n`;
+
+  // Sources section
+  output += `## Sources\n\n`;
+  uniqueSources.forEach((source, index) => {
+    const num = index + 1;
+    output += `[${num}] ${source.pageTitle || 'Untitled'}\n`;
+    output += `    ${source.pageUrl}\n\n`;
+  });
+
+  output += `---\n\n`;
+  output += currentReport;
+
+  return output;
+}
+
 // Keyboard shortcuts
 function handleKeyboard(e) {
-  // Escape key closes modal
-  if (e.key === 'Escape' && elements.detailModal.classList.contains('active')) {
-    closeModal();
+  // Escape key closes modals
+  if (e.key === 'Escape') {
+    if (elements.reportModal.classList.contains('active')) {
+      closeReportModal();
+    } else if (elements.detailModal.classList.contains('active')) {
+      closeModal();
+    }
   }
 
   // Ctrl/Cmd + A selects all (when not in input)

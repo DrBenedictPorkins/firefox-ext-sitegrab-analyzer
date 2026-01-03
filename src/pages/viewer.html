@@ -24,6 +24,10 @@
             aria-label="Search analyses"
           >
         </div>
+        <div class="selection-toggle">
+          <button id="selectAllBtn" class="header-btn" title="Select all">Select All</button>
+          <button id="clearSelectionBtn" class="header-btn" title="Clear selection">Clear</button>
+        </div>
         <div class="view-toggle">
           <button
             id="gridViewBtn"
@@ -59,6 +63,7 @@
       <div class="bulk-content">
         <span class="bulk-count" id="bulkCount">0 selected</span>
         <div class="bulk-actions">
+          <button id="generateReportBtn" class="bulk-btn bulk-btn-primary">Generate Report</button>
           <button id="exportSelectedBtn" class="bulk-btn">Export Selected</button>
           <button id="deleteSelectedBtn" class="bulk-btn bulk-btn-danger">Delete Selected</button>
           <button id="cancelSelectionBtn" class="bulk-btn">Cancel</button>
@@ -152,6 +157,47 @@
         <button id="downloadMarkdownBtn" class="modal-btn">Download Markdown</button>
         <button id="downloadImageBtn" class="modal-btn">Download Image</button>
         <button id="deleteAnalysisBtn" class="modal-btn modal-btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Modal -->
+  <div class="modal" id="reportModal">
+    <div class="modal-overlay" id="reportModalOverlay"></div>
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <h2 class="modal-title" id="reportModalTitle">Generated Report</h2>
+        <button class="modal-close" id="reportModalClose" aria-label="Close">
+          <svg width="24" height="24" viewBox="0 0 24 24">
+            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body" id="reportModalBody">
+        <!-- Loading state -->
+        <div class="report-loading" id="reportLoading">
+          <div class="spinner"></div>
+          <p>Generating report...</p>
+        </div>
+
+        <!-- Report content -->
+        <div class="report-content" id="reportContent">
+          <div class="report-sources" id="reportSources">
+            <!-- Sources will be listed here -->
+          </div>
+          <div class="report-text markdown-content" id="reportText">
+            <!-- Report markdown will be rendered here -->
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="openReportTabBtn" class="modal-btn modal-btn-primary">Open in New Tab</button>
+        <button id="copyReportBtn" class="modal-btn">Copy to Clipboard</button>
+        <button id="downloadReportBtn" class="modal-btn">Download as Markdown</button>
+        <button id="deleteSourcesBtn" class="modal-btn modal-btn-danger">Delete Sources</button>
+        <button id="closeReportBtn" class="modal-btn">Close</button>
       </div>
     </div>
   </div>

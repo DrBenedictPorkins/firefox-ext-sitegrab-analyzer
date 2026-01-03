@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SiteGrab Analyzer - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SiteGrab Analyzer Settings</h1>
+      <p class="subtitle">Configure AI providers, analysis options, and storage settings</p>
+    </header>
+
+    <main>
+      <form id="settingsForm">
+
+        <!-- AI Provider Section -->
+        <section class="settings-section">
+          <h2>AI Provider</h2>
+
+          <div class="form-group">
+            <label for="provider">Provider</label>
+            <select id="provider" name="provider" required>
+              <option value="anthropic">Anthropic (Claude)</option>
+              <option value="openai">OpenAI (GPT)</option>
+              <option value="ollama">Ollama (Local)</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="apiKeyGroup">
+            <label for="apiKey">API Key</label>
+            <div class="input-with-button">
+              <input
+                type="password"
+                id="apiKey"
+                name="apiKey"
+                placeholder="Enter your API key"
+                autocomplete="off"
+              >
+              <button type="button" id="toggleApiKey" class="icon-button" title="Show/Hide API Key">
+                <span class="icon-eye">👁️</span>
+              </button>
+            </div>
+            <small class="field-hint">Your API key is stored securely and never shared</small>
+            <div class="error-message" id="apiKeyError"></div>
+          </div>
+
+          <div class="form-group hidden" id="ollamaUrlGroup">
+            <label for="ollamaUrl">Ollama Server URL</label>
+            <input
+              type="text"
+              id="ollamaUrl"
+              name="ollamaUrl"
+              value="http://localhost:11434"
+              placeholder="http://localhost:11434"
+            >
+            <small class="field-hint">URL of your local Ollama server</small>
+            <div class="error-message" id="ollamaUrlError"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="model">Model</label>
+            <select id="model" name="model" required>
+              <!-- Options populated by JavaScript based on provider -->
+            </select>
+            <small class="field-hint" id="modelHint"></small>
+          </div>
+
+          <div class="form-group">
+            <button type="button" id="testConnection" class="button secondary">
+              Test Connection
+            </button>
+            <span id="connectionStatus" class="connection-status"></span>
+          </div>
+        </section>
+
+        <!-- Analysis Options Section -->
+        <section class="settings-section">
+          <h2>Analysis Options</h2>
+
+          <div class="form-group">
+            <label for="promptTemplate">Prompt</label>
+            <textarea
+              id="promptTemplate"
+              name="promptTemplate"
+              rows="10"
+            ></textarea>
+            <div class="prompt-actions">
+              <button type="button" id="resetPrompt" class="button small secondary">
+                Reset to Default
+              </button>
+            </div>
+            <small class="field-hint">
+              Customize how the AI analyzes screenshots. The prompt is sent along with the captured image.
+            </small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input
+                type="checkbox"
+                id="includeDomMetadata"
+                name="includeDomMetadata"
+                checked
+              >
+              <span>Include DOM metadata in analysis</span>
+            </label>
+            <small class="field-hint">Provides element structure, text content, and attributes to the AI</small>
+          </div>
+
+          <div class="form-group">
+            <label for="maxTokens">Maximum Response Tokens</label>
+            <input
+              type="number"
+              id="maxTokens"
+              name="maxTokens"
+              min="100"
+              max="4096"
+              value="2048"
+            >
+            <small class="field-hint">Maximum length of AI response (100-4096 tokens)</small>
+            <div class="error-message" id="maxTokensError"></div>
+          </div>
+        </section>
+
+        <!-- Storage Options Section -->
+        <section class="settings-section">
+          <h2>Storage Options</h2>
+
+          <div class="form-group">
+            <label for="autoCleanupDays">Auto-cleanup after (days)</label>
+            <input
+              type="number"
+              id="autoCleanupDays"
+              name="autoCleanupDays"
+              min="0"
+              max="365"
+              value="30"
+            >
+            <small class="field-hint">Automatically delete analyses older than this many days (0 to disable)</small>
+            <div class="error-message" id="autoCleanupDaysError"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="maxStoredAnalyses">Maximum Stored Analyses</label>
+            <input
+              type="number"
+              id="maxStoredAnalyses"
+              name="maxStoredAnalyses"
+              min="10"
+              max="1000"
+              value="100"
+            >
+            <small class="field-hint">Maximum number of analyses to keep in storage</small>
+            <div class="error-message" id="maxStoredAnalysesError"></div>
+          </div>
+
+          <div class="form-group">
+            <button type="button" id="clearStorage" class="button danger">
+              Clear All Stored Analyses
+            </button>
+            <small class="field-hint warning">This action cannot be undone</small>
+          </div>
+        </section>
+
+        <!-- Import/Export Section -->
+        <section class="settings-section">
+          <h2>Backup & Restore</h2>
+
+          <div class="button-group">
+            <button type="button" id="exportSettings" class="button secondary">
+              Export Settings
+            </button>
+            <button type="button" id="importSettings" class="button secondary">
+              Import Settings
+            </button>
+            <input type="file" id="importFile" accept=".json" style="display: none;">
+          </div>
+          <small class="field-hint">Export your settings to backup or transfer to another browser</small>
+        </section>
+
+        <!-- About Section -->
+        <section class="settings-section">
+          <h2>About</h2>
+
+          <div class="about-info">
+            <p><strong>SiteGrab Analyzer</strong></p>
+            <p>Version <span id="version">1.0.0</span></p>
+            <p class="description">
+              Capture page regions, analyze with AI, and manage results efficiently.
+            </p>
+            <div class="links">
+              <a href="https://github.com/sitegrab-analyzer" target="_blank" rel="noopener noreferrer">
+                GitHub Repository
+              </a>
+              <span class="separator">•</span>
+              <a href="https://github.com/sitegrab-analyzer/issues" target="_blank" rel="noopener noreferrer">
+                Report Issue
+              </a>
+              <span class="separator">•</span>
+              <a href="https://github.com/sitegrab-analyzer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
+                License
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Action Buttons -->
+        <div class="actions">
+          <button type="submit" id="saveButton" class="button primary">
+            Save Settings
+          </button>
+          <button type="button" id="resetButton" class="button secondary">
+            Reset to Defaults
+          </button>
+        </div>
+      </form>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

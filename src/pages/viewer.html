@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SiteGrab Analyzer - Analyses</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="viewer-header">
+    <div class="header-content">
+      <div class="header-left">
+        <h1 class="header-title">SiteGrab Analyzer</h1>
+        <span class="header-count" id="analysisCount">0 analyses</span>
+      </div>
+      <div class="header-right">
+        <div class="search-container">
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search analyses..."
+            aria-label="Search analyses"
+          >
+        </div>
+        <div class="view-toggle">
+          <button
+            id="gridViewBtn"
+            class="view-btn active"
+            aria-label="Grid view"
+            title="Grid view"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20">
+              <rect x="2" y="2" width="6" height="6" fill="currentColor"/>
+              <rect x="12" y="2" width="6" height="6" fill="currentColor"/>
+              <rect x="2" y="12" width="6" height="6" fill="currentColor"/>
+              <rect x="12" y="12" width="6" height="6" fill="currentColor"/>
+            </svg>
+          </button>
+          <button
+            id="listViewBtn"
+            class="view-btn"
+            aria-label="List view"
+            title="List view"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20">
+              <rect x="2" y="3" width="16" height="2" fill="currentColor"/>
+              <rect x="2" y="9" width="16" height="2" fill="currentColor"/>
+              <rect x="2" y="15" width="16" height="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bulk operations bar (hidden by default) -->
+    <div class="bulk-operations" id="bulkOperations">
+      <div class="bulk-content">
+        <span class="bulk-count" id="bulkCount">0 selected</span>
+        <div class="bulk-actions">
+          <button id="exportSelectedBtn" class="bulk-btn">Export Selected</button>
+          <button id="deleteSelectedBtn" class="bulk-btn bulk-btn-danger">Delete Selected</button>
+          <button id="cancelSelectionBtn" class="bulk-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="viewer-main">
+    <!-- Loading State -->
+    <div class="loading-state" id="loadingState">
+      <div class="spinner"></div>
+      <p>Loading analyses...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" id="emptyState">
+      <svg class="empty-icon" width="120" height="120" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" stroke="currentColor" stroke-width="2" fill="none" opacity="0.3"/>
+        <path d="M40 50 L50 60 L80 30" stroke="currentColor" stroke-width="3" fill="none" opacity="0.5"/>
+        <rect x="30" y="70" width="60" height="30" rx="4" stroke="currentColor" stroke-width="2" fill="none" opacity="0.3"/>
+      </svg>
+      <h2>No Analyses Yet</h2>
+      <p>Capture and analyze page regions to see them here.</p>
+      <p class="empty-hint">Use the extension popup to get started.</p>
+    </div>
+
+    <!-- Analyses Grid/List -->
+    <div class="analyses-container" id="analysesContainer">
+      <!-- Analysis cards will be inserted here -->
+    </div>
+  </main>
+
+  <!-- Detail Modal -->
+  <div class="modal" id="detailModal">
+    <div class="modal-overlay" id="modalOverlay"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Analysis Details</h2>
+        <button class="modal-close" id="modalClose" aria-label="Close">
+          <svg width="24" height="24" viewBox="0 0 24 24">
+            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body" id="modalBody">
+        <!-- Screenshot -->
+        <div class="detail-screenshot">
+          <img id="detailImage" src="" alt="Screenshot">
+        </div>
+
+        <!-- Metadata -->
+        <div class="detail-metadata">
+          <div class="metadata-item">
+            <span class="metadata-label">URL:</span>
+            <a id="detailUrl" href="" target="_blank" class="metadata-value metadata-link"></a>
+          </div>
+          <div class="metadata-item">
+            <span class="metadata-label">Title:</span>
+            <span id="detailPageTitle" class="metadata-value"></span>
+          </div>
+          <div class="metadata-item">
+            <span class="metadata-label">Captured:</span>
+            <span id="detailTimestamp" class="metadata-value"></span>
+          </div>
+        </div>
+
+        <!-- Analysis Content -->
+        <div class="detail-section">
+          <h3 class="section-title">Analysis</h3>
+          <div class="analysis-content markdown-content" id="detailAnalysis"></div>
+        </div>
+
+        <!-- DOM Metadata (Collapsible) -->
+        <div class="detail-section">
+          <button class="collapsible-header" id="domMetadataToggle">
+            <h3 class="section-title">DOM Metadata</h3>
+            <svg class="chevron" width="20" height="20" viewBox="0 0 20 20">
+              <path d="M6 8L10 12L14 8" stroke="currentColor" stroke-width="2" fill="none"/>
+            </svg>
+          </button>
+          <div class="collapsible-content" id="domMetadataContent">
+            <pre class="dom-metadata" id="detailDomMetadata"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="downloadMarkdownBtn" class="modal-btn">Download Markdown</button>
+        <button id="downloadImageBtn" class="modal-btn">Download Image</button>
+        <button id="deleteAnalysisBtn" class="modal-btn modal-btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="viewer.js"></script>
+</body>
+</html>

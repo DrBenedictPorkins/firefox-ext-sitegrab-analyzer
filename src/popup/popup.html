@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SiteGrab Analyzer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-content">
+        <h1 class="title">SiteGrab Analyzer</h1>
+        <button class="settings-btn" id="settingsBtn" title="Settings" aria-label="Open settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 1v6m0 6v6m5.2-15.8l-4.2 4.2m-5.8 5.8l-4.2 4.2M23 12h-6m-6 0H1m15.8 5.2l-4.2-4.2m-5.8-5.8l-4.2-4.2"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="content">
+      <!-- Capture Action -->
+      <section class="capture-section">
+        <button class="btn btn-primary" id="captureBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span id="captureBtnText">Capture Region</span>
+        </button>
+        <div class="queue-full-message" id="queueFullMessage" style="display: none;">
+          Queue is full. Please wait for items to complete or delete some items.
+        </div>
+      </section>
+
+      <!-- Queue Status Bar -->
+      <section class="queue-status-bar" id="queueStatusBar">
+        <div class="status-row">
+          <span class="status-label">Status:</span>
+          <span class="status-value" id="queueStatusValue">Idle</span>
+        </div>
+        <div class="status-row" id="lastOperationRow" style="display: none;">
+          <span class="status-label">Last:</span>
+          <span class="status-value" id="lastOperationValue">-</span>
+        </div>
+        <div class="status-row" id="retryCountdownRow" style="display: none;">
+          <span class="status-label">Next retry:</span>
+          <span class="status-value status-warning" id="retryCountdownValue">-</span>
+        </div>
+      </section>
+
+      <!-- Queue Section -->
+      <section class="queue-section">
+        <div class="section-header">
+          <h2 class="section-title">Processing Queue</h2>
+          <button class="btn-text btn-clear-all" id="clearAllBtn" style="display: none;">
+            Clear Marked
+          </button>
+        </div>
+
+        <div class="queue-list" id="queueList">
+          <!-- Queue items will be inserted here -->
+          <div class="queue-empty" id="queueEmpty">
+            <p class="empty-text">No items in queue</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Divider -->
+      <hr class="section-divider">
+
+      <!-- Latest Completed Section -->
+      <section class="latest-section">
+        <div class="section-header">
+          <h2 class="section-title">Latest Completed</h2>
+        </div>
+
+        <div class="latest-container" id="latestContainer">
+          <!-- Latest completed item will be inserted here -->
+          <div class="latest-empty" id="latestEmpty">
+            <p class="empty-text">No analyses yet</p>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary" id="viewAllBtn">
+          View All Analyses
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

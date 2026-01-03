@@ -1,0 +1,32 @@
+# Claude Code
+.claude/
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+web-ext-artifacts/
+*.xpi
+*.zip
+
+# IDE/Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Debug output
+sitegrab_internals_dump.md
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.local

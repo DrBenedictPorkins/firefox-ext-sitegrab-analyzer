@@ -1,5 +1,7 @@
 # SiteGrab Analyzer
 
+**Repo:** https://github.com/DrBenedictPorkins/firefox-ext-sitegrab-analyzer
+
 Firefox extension for capturing page regions and analyzing them with AI vision models.
 
 ## Project Structure
